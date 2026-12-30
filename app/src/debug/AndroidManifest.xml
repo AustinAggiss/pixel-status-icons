@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- For checking that the row leaves with the status bar: adb shell am start -n app.baricons/.FullScreenActivity -->
+        <activity android:name=".FullScreenActivity" android:exported="true" />
+    </application>
+</manifest>
