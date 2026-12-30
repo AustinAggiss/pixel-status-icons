@@ -1,12 +1,18 @@
 package app.baricons.shell
 
-/** Parsers for the two system dumps the replacement row depends on. Pure, so they are unit-tested. */
+/** Parsers for the system dumps the replacement row depends on. Pure, so they are unit-tested. */
 object Dumps {
     private val region = Regex("""AppearanceRegion\{(.*?)bounds=\[(-?\d+),(-?\d+)]\[(-?\d+),(-?\d+)]""")
+    private val darkIntensity = Regex("""mDarkIntensity:\s*([0-9.]+)""")
+    private val statusBarInset = Regex("""InsetsSource\s+[^\n]*type=statusBars\b[^\n]*\bvisible=(true|false)""")
+
+    /** Whether the status bar inset source is currently visible (false in full-screen/immersive apps). */
+    fun statusBarVisible(displaysDump: String): Boolean? =
+        statusBarInset.find(displaysDump)?.groupValues?.get(1)?.toBooleanStrictOrNull()
 
     /**
      * Whether the status bar shows dark icons at [x], from `dumpsys window displays`. This is the value SystemUI
-     * itself uses. Null if the dump doesn't have it.
+     * itself uses. Null if the dump doesn't have it (for example while the lock screen is showing).
      */
     fun darkIconsAt(windowDump: String, x: Int): Boolean? {
         val lines = windowDump.lineSequence().dropWhile { "mLastStatusBarAppearanceRegions=" !in it }.drop(1)
@@ -17,12 +23,47 @@ object Dumps {
         return "LIGHT_STATUS_BARS" in hit.groupValues[1]
     }
 
+    /** Whether SystemUI's DarkIconDispatcher is currently tinting icons dark (used on the lock screen). */
+    fun darkIconsFromDispatcher(dump: String): Boolean? {
+        val intensity = darkIntensity.find(dump)?.groupValues?.get(1)?.toFloatOrNull() ?: return null
+        return intensity > 0.5f
+    }
+
     /** Whether the system is keeping the overlay titled [title] off screen, from `dumpsys window windows`. */
     fun overlayBlocked(windowsDump: String, title: String): Boolean {
         val lines = windowsDump.lineSequence().dropWhile { !("Window #" in it && " $title}:" in it) }.drop(1)
             .takeWhile { "Window #" !in it }
         // The line is only printed when some rule hides the window.
         return lines.any { "mPolicyVisibility=false" in it }
+    }
+
+    data class ShadeState(
+        val keyguardShowing: Boolean,
+        val shadeOrQsExpanded: Boolean,
+        val bouncerShowing: Boolean,
+        val dozing: Boolean,
+        val dreaming: Boolean,
+        val scrimOpaque: Boolean = false,
+    ) {
+        /** True whenever our overlay should not be drawn over SystemUI. */
+        val hideRow: Boolean get() = shadeOrQsExpanded || bouncerShowing || dozing || dreaming || scrimOpaque
+    }
+
+    /**
+     * Parses `NotificationShadeWindowState(...)` from SystemUI's NotificationShadeWindowControllerImpl dump.
+     * Null if the line isn't present.
+     */
+    fun shadeState(dump: String): ShadeState? {
+        val line = dump.lineSequence().firstOrNull { "NotificationShadeWindowState(" in it } ?: return null
+        fun flag(name: String) = "$name=true" in line
+        return ShadeState(
+            keyguardShowing = flag("keyguardShowing"),
+            shadeOrQsExpanded = flag("shadeOrQsExpanded") || flag("qsExpanded"),
+            bouncerShowing = flag("bouncerShowing"),
+            dozing = flag("dozing"),
+            dreaming = flag("dreaming"),
+            scrimOpaque = flag("isAnimatingGoneToAod"),
+        )
     }
 
     private val cacheKey = Regex(

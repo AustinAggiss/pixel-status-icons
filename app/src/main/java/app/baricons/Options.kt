@@ -129,6 +129,7 @@ class Options(private val context: Context, private val scope: CoroutineScope) {
             put(SHOW_VIBRATE, null)
             put(SHOW_MUTE, null)
             put(CLOCK_SECONDS, null)
+            app.baricons.row.BarOverlayService.setEnabled(context, false)
         }
         refresh()
     }

@@ -23,8 +23,8 @@ android {
         // Android 17: this is the release whose status bar stopped reading the old setting.
         minSdk = 37
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
@@ -74,6 +74,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
+    implementation(libs.libadb)
+    implementation(libs.conscrypt)
 
     testImplementation(libs.junit)
 }

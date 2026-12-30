@@ -19,10 +19,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import rikka.shizuku.Shizuku
 
-/** This app's connection to [ShellService] through Shizuku. */
+/**
+ * This app's connection to [ShellService], started either directly via our built-in Wireless ADB
+ * client ([ShellMain]) or through Shizuku.
+ */
 object Shell {
     sealed interface State {
-        /** Shizuku isn't installed or hasn't been started since the last reboot. */
+        /** Neither our Wireless ADB helper nor Shizuku is running yet. */
         data object NotRunning : State
         data object NeedsPermission : State
         data object Connecting : State
@@ -42,20 +45,46 @@ object Shell {
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-            val shell = IShell.Stub.asInterface(binder)
-            try {
-                shell.attach(client)
-                _state.value = State.Ready(shell)
-            } catch (e: RemoteException) {
-                Log.w("BarIcons", "helper died while connecting", e)
-                _state.value = State.NotRunning
-            }
+            attachBinder(binder, fromShizuku = true)
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
             // Only our helper died; Shizuku itself may be fine.
             _state.value = State.NotRunning
             if (Shizuku.pingBinder()) connect()
+        }
+    }
+
+    /** Called by [ShellBridgeProvider] when [ShellMain] delivers its binder directly. */
+    fun onDirectShell(binder: IBinder) {
+        attachBinder(binder, fromShizuku = false)
+    }
+
+    @Synchronized
+    private fun attachBinder(binder: IBinder, fromShizuku: Boolean) {
+        val current = _state.value as? State.Ready
+        if (current != null && current.shell.asBinder().pingBinder()) {
+            // Already connected to a live helper; let the duplicate exit cleanly.
+            runCatching { IShell.Stub.asInterface(binder).destroy() }
+            return
+        }
+        val shell = IShell.Stub.asInterface(binder)
+        try {
+            shell.attach(client)
+            if (!fromShizuku) {
+                binder.linkToDeath(
+                    {
+                        if ((_state.value as? State.Ready)?.shell?.asBinder() === binder) {
+                            _state.value = State.NotRunning
+                        }
+                    },
+                    0,
+                )
+            }
+            _state.value = State.Ready(shell)
+        } catch (e: RemoteException) {
+            Log.w("BarIcons", "helper died while connecting", e)
+            _state.value = State.NotRunning
         }
     }
 

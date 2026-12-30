@@ -60,4 +60,39 @@ class DumpsTest {
         assertEquals(Dumps.BarArea(60, 156), Dumps.barArea(insets, 1, 2992, hasCutout = true))
 
     @Test fun `missing rotation gives nothing`() = assertNull(Dumps.barArea(insets, 2, 1344, true))
+
+    @Test fun `parses NotificationShadeWindowState for lock screen, shade, bouncer, and doze`() {
+        val lock = "NotificationShadeWindowState(keyguardShowing=true, shadeOrQsExpanded=false, bouncerShowing=false, qsExpanded=false, dozing=false, dreaming=false)"
+        assertEquals(Dumps.ShadeState(true, false, false, false, false), Dumps.shadeState(lock))
+        assertEquals(false, Dumps.shadeState(lock)!!.hideRow)
+
+        val shade = "NotificationShadeWindowState(keyguardShowing=false, shadeOrQsExpanded=true, bouncerShowing=false, qsExpanded=false, dozing=false, dreaming=false)"
+        assertEquals(true, Dumps.shadeState(shade)!!.shadeOrQsExpanded)
+        assertEquals(true, Dumps.shadeState(shade)!!.hideRow)
+
+        val bouncer = "NotificationShadeWindowState(keyguardShowing=true, shadeOrQsExpanded=false, bouncerShowing=true, qsExpanded=false, dozing=false, dreaming=false)"
+        assertEquals(true, Dumps.shadeState(bouncer)!!.hideRow)
+        assertEquals(false, Dumps.shadeState(bouncer)!!.shadeOrQsExpanded)
+
+        val aodAnim = "NotificationShadeWindowState(keyguardShowing=true, shadeOrQsExpanded=false, bouncerShowing=false, isAnimatingGoneToAod=true, dozing=false, dreaming=false)"
+        assertEquals(true, Dumps.shadeState(aodAnim)!!.hideRow)
+    }
+
+    @Test fun `parses DarkIconDispatcher intensity`() {
+        assertEquals(false, Dumps.darkIconsFromDispatcher("  mDarkIntensity: 0.0f\n"))
+        assertEquals(true, Dumps.darkIconsFromDispatcher("  mDarkIntensity: 1.0f\n"))
+        assertNull(Dumps.darkIconsFromDispatcher("nothing"))
+    }
+
+    @Test fun `parses statusBars inset visibility`() {
+        assertEquals(
+            true,
+            Dumps.statusBarVisible("  InsetsSource id=71680000 type=statusBars frame=[0,0][1344,159] visible=true flags= sideHint=TOP"),
+        )
+        assertEquals(
+            false,
+            Dumps.statusBarVisible("  InsetsSource id=71680000 type=statusBars frame=[0,0][1344,159] visible=false flags= sideHint=TOP"),
+        )
+        assertNull(Dumps.statusBarVisible("nothing"))
+    }
 }

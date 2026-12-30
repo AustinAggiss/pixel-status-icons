@@ -2,5 +2,6 @@
     <string name="app_name">Bar Icons</string>
     <string name="channel_name">Status bar row</string>
     <string name="notification_on">Status bar icons are customised</string>
-    <string name="notification_waiting">Start Shizuku to customise the status bar</string>
+    <string name="notification_waiting">Waiting to connect to the status bar</string>
+    <string name="accessibility_description">Draws your customised status bar icons on the lock screen and inside Settings. Reads no screen content or input.</string>
 </resources>

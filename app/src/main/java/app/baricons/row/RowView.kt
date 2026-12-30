@@ -7,6 +7,8 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.View
 import app.baricons.Choices
@@ -35,18 +37,35 @@ class RowView(context: Context) : View(context) {
     }
     private val tint get() = if (dark) Color.BLACK else Color.WHITE
 
+    private val main = Handler(Looper.getMainLooper())
+    private var wantVisible = false
+    private val showNow = Runnable {
+        if (wantVisible) {
+            alpha = 1f
+            invalidate()
+        }
+    }
+
     init {
         // Starts invisible, until the stock icons are out of the way.
         alpha = 0f
     }
 
-    /** Follows SystemUI's own fade, which takes the stock icons out first. */
-    fun fadeIn() {
-        if (alpha == 0f) animate().alpha(1f).setStartDelay(120).setDuration(150).start()
+    /** Shows the row after SystemUI's own fade takes the stock icons out. */
+    fun fadeIn(immediate: Boolean = false) {
+        wantVisible = true
+        main.removeCallbacks(showNow)
+        if (immediate) {
+            alpha = 1f
+            invalidate()
+        } else if (alpha < 1f) {
+            main.postDelayed(showNow, 150)
+        }
     }
 
     fun fadeOut() {
-        animate().cancel()
+        wantVisible = false
+        main.removeCallbacks(showNow)
         alpha = 0f
     }
 
