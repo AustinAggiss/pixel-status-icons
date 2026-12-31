@@ -2,6 +2,9 @@
 
 What this is and how it works: [README.md](README.md). Things the code can't tell you:
 
+- **The app was called Bar Icons.** The application ID `app.baricons`, `~/.config/bar-icons` and the signing key keep the
+  old name, because changing them would stop updates from installing over existing copies.
+- **When a dependency changes, update `THIRD_PARTY_NOTICES.md`.** The app is Apache 2.0, so nothing GPL-only.
 - **Reference source is AOSP `android17-qpr2-release`**, SystemUI. The status icons are Compose
   (`SystemStatusIconsViewModelImpl`). The feature flags are read-only in release builds, so there's no switching back.
 - **Fabricated overlays (RROs) are blocked for the shell user** on purpose in this release (`OverlayManagerService`

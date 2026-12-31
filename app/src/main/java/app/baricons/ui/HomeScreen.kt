@@ -89,7 +89,7 @@ fun HomeScreen(
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = { LargeTopAppBar(title = { Text("Bar Icons") }, scrollBehavior = scroll) },
+        topBar = { LargeTopAppBar(title = { Text("Pixel Status Icons") }, scrollBehavior = scroll) },
     ) { insets ->
         LazyColumn(
             contentPadding = PaddingValues(
@@ -103,7 +103,7 @@ fun HomeScreen(
                 item {
                     Notice(
                         "Enable lock screen & Settings support",
-                        "Turns on Bar Icons' overlay service so your customised icons also appear on the lock screen and in Settings.",
+                        "Turns on Pixel Status Icons' overlay service so your customised icons also appear on the lock screen and in Settings.",
                         "Enable", actions.enableLockScreenOverlay,
                     )
                 }
@@ -156,7 +156,7 @@ fun HomeScreen(
 
             section(
                 "Auto-start after reboot",
-                "Pair once with Wireless Debugging so Bar Icons reconnects automatically after every reboot on " +
+                "Pair once with Wireless Debugging so Pixel Status Icons reconnects automatically after every reboot on " +
                     "trusted Wi-Fi — no need to manually start Shizuku.",
             )
             item {
@@ -198,11 +198,11 @@ private fun AutoStartCard(
             )
             Text(
                 if (isPaired) {
-                    "After a reboot, Bar Icons briefly enables Wireless Debugging on trusted Wi-Fi, starts its " +
+                    "After a reboot, Pixel Status Icons briefly enables Wireless Debugging on trusted Wi-Fi, starts its " +
                         "helper, and turns Wireless Debugging back off."
                 } else {
                     "Tap Pair, open Wireless debugging > Pair device with pairing code, and type the 6-digit code " +
-                        "into the Bar Icons notification."
+                        "into the Pixel Status Icons notification."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -273,7 +273,7 @@ private fun AccessCard(
 ) = when {
     connectingAdb || shell == Shell.State.Connecting -> Notice("Connecting…", null, null) {}
     shell == Shell.State.NeedsPermission -> Notice(
-        "Allow Shizuku access", "Bar Icons uses it to change the status bar.", "Allow", actions.allowShizuku,
+        "Allow Shizuku access", "Pixel Status Icons uses it to change the status bar.", "Allow", actions.allowShizuku,
     )
     isPaired -> Notice(
         "Waiting to reconnect",

@@ -13,6 +13,6 @@ dependencyResolutionManagement {
         maven { url = uri("https://jitpack.io") }
     }
 }
-rootProject.name = "status-bar"
+rootProject.name = "pixel-status-icons"
 include(":app")
 include(":stubs")

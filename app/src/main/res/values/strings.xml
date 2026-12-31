@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Bar Icons</string>
+    <string name="app_name">Pixel Status Icons</string>
     <string name="channel_name">Status bar row</string>
     <string name="notification_on">Status bar icons are customised</string>
     <string name="notification_waiting">Waiting to connect to the status bar</string>

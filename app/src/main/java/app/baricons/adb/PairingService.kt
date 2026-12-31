@@ -149,7 +149,7 @@ class PairingService : Service() {
     private fun simpleNotification(text: String): Notification =
         Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Bar Icons")
+            .setContentTitle("Pixel Status Icons")
             .setContentText(text)
             .setContentIntent(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE),
