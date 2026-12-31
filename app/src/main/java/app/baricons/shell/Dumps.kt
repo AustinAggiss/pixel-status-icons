@@ -66,6 +66,34 @@ object Dumps {
         )
     }
 
+    /** SystemUI's `SystemEventAnimationState`, as far as the row cares. */
+    enum class ChipState(
+        /** The chip is over the status icons, or on its way there. */
+        val covers: Boolean,
+    ) { NONE(false), COVERING(true), LEAVING(false), DOT(false) }
+
+    private val animationState = Regex("""Animation state: (\w+)""")
+
+    private val scheduledEvent = Regex("""Scheduled event: (.*)""")
+
+    /**
+     * From SystemUI's SystemStatusAnimationSchedulerImpl dump. Null if it doesn't have it.
+     *
+     * A chip waits in the queue for 0.1 s before it animates. That counts as covering, or the row would leave too late,
+     * unless SystemUI is going to skip the chip and show just the dot.
+     */
+    fun chipState(dump: String): ChipState? = when (animationState.find(dump)?.groupValues?.get(1)) {
+        null -> null
+        "AnimationQueued" -> {
+            val event = scheduledEvent.find(dump)?.groupValues?.get(1)?.trim() ?: "null"
+            if (event == "null" || "showAnimation=false" in event) ChipState.NONE else ChipState.COVERING
+        }
+        "AnimatingIn", "RunningChipAnim" -> ChipState.COVERING
+        "AnimatingOut" -> ChipState.LEAVING
+        "ShowingPersistentDot" -> ChipState.DOT
+        else -> ChipState.NONE
+    }
+
     private val cacheKey = Regex(
         """CacheKey\(rotation=(\d), displaySize=Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\), displayCutout=(.*)\) -> """ +
             """Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)""",

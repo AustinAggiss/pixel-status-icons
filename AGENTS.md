@@ -20,6 +20,9 @@ What this is and how it works: [README.md](README.md). Things the code can't tel
   (`NotificationShadeWindowControllerImpl`: `shadeOrQsExpanded`, `qsExpanded`, `bouncerShowing`, `dozing`, `dreaming`,
   `lightRevealScrimOpaque`, `isAnimatingGoneToAod`). Release `DISABLE_SYSTEM_INFO` while the shade is expanded so its
   header draws normally.
+- **SystemUI's event chip (camera, microphone, location, charging) is drawn below layer 31**, so `ChipWatcher` hides the
+  row while it's wide. The state only exists in the `SystemStatusAnimationSchedulerImpl` dump. App-op callbacks are the
+  early cue, because the chip appears about 0.2 s after the sensor starts and screen sampling notices too late.
 - **Android 17 Local Network Protection requires `ACCESS_LOCAL_NETWORK`** for background mDNS (`NsdManager`) discovery
   of `_adb-tls-pairing._tcp` and `_adb-tls-connect._tcp`; without it, Android intercepts discovery with
   `NsdPickerActivity`.

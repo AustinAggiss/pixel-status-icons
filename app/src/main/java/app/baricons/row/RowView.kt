@@ -1,5 +1,6 @@
 package app.baricons.row
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.View
+import android.view.animation.LinearInterpolator
 import app.baricons.Choices
 import app.baricons.Icon
 import app.baricons.R
@@ -29,6 +31,8 @@ class RowView(context: Context) : View(context) {
     private var dark = false
     var barShown = true
         private set
+    private var chipShown = false
+    private var chipFade: ValueAnimator? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
@@ -83,6 +87,23 @@ class RowView(context: Context) : View(context) {
         if (shown == barShown) return
         barShown = shown
         invalidate()
+    }
+
+    /**
+     * Makes way for SystemUI's camera, microphone, location or charging chip, with the timing of its own icons
+     * (StatusBarSystemEventAnimator). Separate from [alpha], which [fadeIn] and [fadeOut] own.
+     */
+    fun setChipShown(shown: Boolean) {
+        if (shown == chipShown) return
+        chipShown = shown
+        chipFade?.cancel()
+        chipFade = ValueAnimator.ofFloat(transitionAlpha, if (shown) 0f else 1f).apply {
+            startDelay = if (shown) 0 else frames(11)
+            duration = if (shown) frames(8) else frames(5)
+            interpolator = LinearInterpolator()
+            addUpdateListener { transitionAlpha = it.animatedValue as Float }
+            start()
+        }
     }
 
     fun setDarkIcons(dark: Boolean) {
@@ -240,6 +261,9 @@ class RowView(context: Context) : View(context) {
         private const val FRAME_HEIGHT = BODY_HEIGHT + 2
         private const val CRITICAL = 20
         private val BAR_HEIGHTS = listOf(5f, 7.5f, 10f, 12f)
+
+        /** SystemUI times its animations in frames at 60 a second. */
+        private fun frames(n: Int) = n * 1000L / 60
 
         private fun withAlpha(color: Int, alpha: Float) = (color and 0xFFFFFF) or ((alpha * 255).roundToInt() shl 24)
 

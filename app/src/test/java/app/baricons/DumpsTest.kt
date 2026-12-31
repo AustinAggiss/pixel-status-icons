@@ -78,6 +78,25 @@ class DumpsTest {
         assertEquals(true, Dumps.shadeState(aodAnim)!!.hideRow)
     }
 
+    @Test fun `the row makes way only while the chip is wide`() {
+        fun covers(state: String) =
+            Dumps.chipState("Scheduled event: null\nHas persistent privacy dot: true\nAnimation state: $state\nListeners:")?.covers
+        assertEquals(
+            listOf(false, false, true, true, false, false),
+            listOf("Idle", "AnimationQueued", "AnimatingIn", "RunningChipAnim", "AnimatingOut", "ShowingPersistentDot")
+                .map(::covers),
+        )
+        assertNull(Dumps.chipState("nothing"))
+    }
+
+    @Test fun `the row leaves as soon as a chip is queued, but stays for a dot on its own`() {
+        fun covers(event: String) = Dumps.chipState("Scheduled event: $event\nAnimation state: AnimationQueued\n")!!.covers
+        assertEquals(true, covers("PrivacyEvent(forceVisible=true, privacyItems=[], showAnimation=true)"))
+        assertEquals(true, covers("BatteryEvent"))
+        assertEquals(false, covers("PrivacyEvent(forceVisible=true, privacyItems=[], showAnimation=false)"))
+        assertEquals(false, covers("null"))
+    }
+
     @Test fun `parses DarkIconDispatcher intensity`() {
         assertEquals(false, Dumps.darkIconsFromDispatcher("  mDarkIntensity: 0.0f\n"))
         assertEquals(true, Dumps.darkIconsFromDispatcher("  mDarkIntensity: 1.0f\n"))

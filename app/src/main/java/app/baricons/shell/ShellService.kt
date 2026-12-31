@@ -5,6 +5,7 @@ import android.os.Binder
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.view.CompositionSamplingListener
 import app.baricons.BuildConfig
@@ -34,6 +35,9 @@ class ShellService : IShell.Stub() {
     private var listener: CompositionSamplingListener? = null
     private var last: Appearance? = null
     private var lastRead = 0L
+    private val chip = ChipWatcher(dump = { systemUi("SystemStatusAnimationSchedulerImpl") }) { shown ->
+        handler.post { report { it.onChip(shown) } }
+    }
 
     private data class Appearance(
         val dark: Boolean,
@@ -94,7 +98,7 @@ class ShellService : IShell.Stub() {
         run("settings", "get", namespace, key).trim().takeUnless { it == "null" }
 
     override fun dumpInsets(): String =
-        run("dumpsys", "activity", "service", "com.android.systemui/.SystemUIService", "StatusBarInsetsProvider")
+        systemUi("StatusBarInsetsProvider")
 
     override fun watchAppearance(area: Rect?, callback: IAppearanceCallback?) {
         handler.post {
@@ -103,7 +107,11 @@ class ShellService : IShell.Stub() {
             handler.removeCallbacksAndMessages(null)
             this.callback = callback
             last = null
-            if (area == null || callback == null) return@post
+            if (area == null || callback == null) {
+                chip.stop()
+                return@post
+            }
+            chip.start()
             this.area = area
             listener = startSampling(area)
             read.run()
@@ -116,7 +124,10 @@ class ShellService : IShell.Stub() {
      */
     private fun startSampling(area: Rect): CompositionSamplingListener? = try {
         val l = object : CompositionSamplingListener(Executor { handler.post(it) }) {
-            override fun onSampleCollected(medianLuma: Float) = scheduleReads()
+            override fun onSampleCollected(medianLuma: Float) {
+                chip.check()
+                scheduleReads()
+            }
         }
         CompositionSamplingListener::class.java.getMethod(
             "register", CompositionSamplingListener::class.java, Int::class.java,
@@ -153,22 +164,18 @@ class ShellService : IShell.Stub() {
     private fun readNow() {
         val c = client
         if (c != null && !c.isBinderAlive) exitProcess(0)
-        val cb = callback ?: return
+        if (callback == null) return
         lastRead = System.nanoTime() / 1_000_000
 
         val shade = Dumps.shadeState(
-            run("dumpsys", "activity", "service", "com.android.systemui/.SystemUIService", "NotificationShadeWindowControllerImpl"),
+            systemUi("NotificationShadeWindowControllerImpl"),
         )
         val displaysDump = run("dumpsys", "window", "displays")
         val dark = if (shade?.keyguardShowing == true) {
-            Dumps.darkIconsFromDispatcher(
-                run("dumpsys", "activity", "service", "com.android.systemui/.SystemUIService", "DarkIconDispatcherImpl"),
-            ) ?: last?.dark ?: false
+            Dumps.darkIconsFromDispatcher(systemUi("DarkIconDispatcherImpl")) ?: last?.dark ?: false
         } else {
             Dumps.darkIconsAt(displaysDump, area.centerX())
-                ?: Dumps.darkIconsFromDispatcher(
-                    run("dumpsys", "activity", "service", "com.android.systemui/.SystemUIService", "DarkIconDispatcherImpl"),
-                )
+                ?: Dumps.darkIconsFromDispatcher(systemUi("DarkIconDispatcherImpl"))
                 ?: last?.dark
                 ?: false
         }
@@ -187,11 +194,38 @@ class ShellService : IShell.Stub() {
         )
         if (now == last) return
         last = now
+        chip.idle = now.hideRow
+        report { it.onAppearance(now.dark, now.blocked, now.hideRow, now.shadeExpanded, now.statusBarVisible) }
+    }
+
+    private fun report(what: (IAppearanceCallback) -> Unit) {
         try {
-            cb.onAppearance(now.dark, now.blocked, now.hideRow, now.shadeExpanded, now.statusBarVisible)
+            what(callback ?: return)
         } catch (_: android.os.RemoteException) {
             exitProcess(0)
         }
+    }
+
+    /**
+     * What `dumpsys activity service com.android.systemui/.SystemUIService [dumpable]` prints. Asked for directly, as
+     * starting that command takes far longer than the answer does, and [ChipWatcher] is in a hurry.
+     */
+    private fun systemUi(dumpable: String): String {
+        val (read, write) = ParcelFileDescriptor.createPipe()
+        return ParcelFileDescriptor.AutoCloseInputStream(read).use { out ->
+            // Returns at once. The other side has its own copy of the pipe, and closes it when it's done.
+            write.use {
+                activityManager.dumpAsync(
+                    it.fileDescriptor, arrayOf("service", "com.android.systemui/.SystemUIService", dumpable),
+                )
+            }
+            out.bufferedReader().readText()
+        }
+    }
+
+    private val activityManager by lazy {
+        Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
+            .invoke(null, "activity") as IBinder
     }
 
     private fun run(vararg cmd: String): String {

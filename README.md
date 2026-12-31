@@ -24,7 +24,7 @@ one. Bar Icons hides the group and draws a matching row in the same place, minus
 uses a minimal accessibility overlay (`TYPE_ACCESSIBILITY_OVERLAY`, reading no screen content or input), it works on
 the lock screen and inside Settings at full opacity while letting all touches pass through. It uses the phone's own
 artwork and follows light/dark apps, lock screen wallpaper tint, full screen, rotation, the notification shade, the PIN
-bouncer, and Always-On Display.
+bouncer, and Always-On Display. It also makes way while Android shows its camera, microphone or location indicator.
 
 ## Set up
 

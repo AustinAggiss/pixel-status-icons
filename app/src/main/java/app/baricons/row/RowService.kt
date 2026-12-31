@@ -351,6 +351,10 @@ class RowService : Service() {
                 shadeExpanded.value = shade
             }
         }
+
+        override fun onChip(shown: Boolean) {
+            scope.launch { row?.setChipShown(shown) }
+        }
     }
 
     private fun removeRow() {

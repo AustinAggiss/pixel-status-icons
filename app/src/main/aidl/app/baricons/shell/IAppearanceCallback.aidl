@@ -9,4 +9,7 @@ oneway interface IAppearanceCallback {
      * statusBarVisible: false when a full-screen/immersive app has hidden the status bar.
      */
     void onAppearance(boolean darkIcons, boolean rowBlocked, boolean hideRow, boolean shadeExpanded, boolean statusBarVisible);
+
+    /** shown: SystemUI is showing its camera, microphone, location or charging chip where the row is. */
+    void onChip(boolean shown);
 }
