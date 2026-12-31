@@ -48,6 +48,9 @@ class StateSource(private val context: Context) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val wifiManager = context.getSystemService(WifiManager::class.java)
     private val telephony = context.getSystemService(TelephonyManager::class.java)
+    private val carrierConfig = context.getSystemService(CarrierConfigManager::class.java)
+    private val carrierConfigListener =
+        CarrierConfigManager.CarrierConfigChangeListener { _, id, _, _ -> simCallbacks[id]?.updateType() }
     private val subscriptions = context.getSystemService(SubscriptionManager::class.java)
     private val bluetooth = context.getSystemService(BluetoothManager::class.java)?.adapter
 
@@ -98,6 +101,7 @@ class StateSource(private val context: Context) {
             vpnCallback, handler,
         )
         connectivity.registerDefaultNetworkCallback(defaultCallback, handler)
+        carrierConfig.registerCarrierConfigChangeListener(context.mainExecutor, carrierConfigListener)
         startSims()
 
         updateAlarm()
@@ -114,6 +118,7 @@ class StateSource(private val context: Context) {
         context.unregisterReceiver(receiver)
         context.contentResolver.unregisterContentObserver(ringerObserver)
         listOf(wifiCallback, vpnCallback, defaultCallback).forEach(connectivity::unregisterNetworkCallback)
+        carrierConfig.unregisterCarrierConfigChangeListener(carrierConfigListener)
         if (granted(Manifest.permission.READ_PHONE_STATE)) {
             subscriptions.removeOnSubscriptionsChangedListener(simListener)
         }
@@ -287,10 +292,7 @@ class StateSource(private val context: Context) {
         TelephonyCallback.ServiceStateListener {
         private var level = 0
         private var inService = true
-        private val showAs4g = runCatching {
-            context.getSystemService(CarrierConfigManager::class.java)
-                .getConfigForSubId(id, SHOW_4G_FOR_LTE).getBoolean(SHOW_4G_FOR_LTE)
-        }.getOrDefault(false)
+        private var display: TelephonyDisplayInfo? = null
 
         override fun onSignalStrengthsChanged(signalStrength: SignalStrength) {
             level = signalStrength.level
@@ -302,8 +304,26 @@ class StateSource(private val context: Context) {
             push { it.copy(level = if (inService) level else 0) }
         }
 
-        override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) =
-            push { it.copy(type = networkType(info.networkType, info.overrideNetworkType, showAs4g)) }
+        override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
+            display = info
+            updateType()
+        }
+
+        /** Also called when the carrier's settings load, which can be after the first display info at boot. */
+        fun updateType() {
+            val info = display ?: return
+            val config = runCatching {
+                carrierConfig.getConfigForSubId(
+                    id, CarrierConfigManager.KEY_SHOW_4G_FOR_LTE_DATA_ICON_BOOL, HIDE_LTE_PLUS,
+                )
+            }.getOrNull()
+            val type = networkType(
+                info.networkType, info.overrideNetworkType,
+                showAs4g = config?.getBoolean(CarrierConfigManager.KEY_SHOW_4G_FOR_LTE_DATA_ICON_BOOL) ?: false,
+                hidePlus = config?.getBoolean(HIDE_LTE_PLUS, true) ?: true,
+            )
+            push { it.copy(type = type) }
+        }
 
         private fun push(change: (Sim) -> Sim) =
             _state.update { s -> s.copy(sims = s.sims.map { if (it.id == id) change(it) else it }) }
@@ -315,7 +335,8 @@ class StateSource(private val context: Context) {
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     companion object {
-        private const val SHOW_4G_FOR_LTE = "show_4g_for_lte_data_icon_bool"
+        /** `CarrierConfigManager.KEY_HIDE_LTE_PLUS_DATA_ICON_BOOL`. Android's default is true. */
+        private const val HIDE_LTE_PLUS = "hide_lte_plus_data_icon_bool"
         private const val WIFI_AP_STATE_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED"
         private const val WIFI_AP_STATE_ENABLED = 13
         private const val CHARGING_LONG_LIFE = 4
@@ -326,12 +347,17 @@ class StateSource(private val context: Context) {
             BluetoothProfile.LE_AUDIO, HID_HOST,
         )
 
-        fun networkType(type: Int, override: Int, showAs4g: Boolean): NetworkType? = when (override) {
+        /** Follows SettingsLib's `MobileMappings.mapIconSets`, so the label matches the one in the shade. */
+        fun networkType(type: Int, override: Int, showAs4g: Boolean, hidePlus: Boolean): NetworkType? = when (override) {
             TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED -> NetworkType.G5_PLUS
             TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA -> NetworkType.G5
-            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_CA,
-            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_ADVANCED_PRO,
-            -> if (showAs4g) NetworkType.G4_PLUS else NetworkType.LTE_PLUS
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_CA -> when {
+                hidePlus -> if (showAs4g) NetworkType.G4 else NetworkType.LTE
+                else -> if (showAs4g) NetworkType.G4_PLUS else NetworkType.LTE_PLUS
+            }
+            // Stock draws "5Ge" here (AT&T only), which has no artwork in this app.
+            TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_ADVANCED_PRO ->
+                if (showAs4g) NetworkType.G4_PLUS else NetworkType.LTE_PLUS
             else -> when (type) {
                 TelephonyManager.NETWORK_TYPE_NR -> NetworkType.G5
                 TelephonyManager.NETWORK_TYPE_LTE -> if (showAs4g) NetworkType.G4 else NetworkType.LTE

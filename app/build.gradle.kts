@@ -23,8 +23,8 @@ android {
         // Android 17: this is the release whose status bar stopped reading the old setting.
         minSdk = 37
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     signingConfigs {
