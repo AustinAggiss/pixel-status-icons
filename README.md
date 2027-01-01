@@ -43,7 +43,8 @@ location indicator.
 ## Set up
 
 ### Auto-start after reboot (recommended — no Shizuku needed)
-1. [Build](#build), install and open Pixel Status Icons.
+1. Download the APK from the [latest release](https://github.com/AustinAggiss/pixel-status-icons/releases/latest) (or
+   [build it](#build)), install it and open Pixel Status Icons.
 2. Tap **Pair Wireless Debugging** (allow notifications and local network when asked).
 3. In Developer options, turn on **Wireless debugging** (keep "Always allow on this network" checked on your home
    Wi-Fi), tap **Pair device with pairing code**, and enter the 6-digit code into the Pixel Status Icons notification.
@@ -55,7 +56,8 @@ After every reboot (once unlocked on a trusted Wi-Fi network), Pixel Status Icon
 spawns its shell helper, and turns Wireless Debugging back off automatically within a few seconds.
 
 ### Using Shizuku instead
-Shizuku still works as an alternative: start Shizuku, open Pixel Status Icons, and tap **Allow**.
+Shizuku still works as an alternative: install the app as above, start Shizuku, open Pixel Status Icons, and tap
+**Allow**.
 
 ## Limits
 
@@ -74,6 +76,7 @@ scripts/make-keystore.sh          # once: creates the signing key in ~/.config/b
 ```
 
 Needs JDK 17 and Android SDK platform 37.2. Back up `~/.config/bar-icons`; updates must be signed with the same key.
+Your own build has a different key from the released APK, so uninstall one before installing the other.
 
 ## Credits and licence
 
